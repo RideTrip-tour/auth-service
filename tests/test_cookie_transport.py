@@ -49,6 +49,14 @@ def _get_route(app, name: str):
     raise AssertionError(f"Route {name!r} not found")
 
 
+class _AsyncContextManager:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
 @pytest.fixture
 def transport():
     """Экземпляр CookieTransportCustom с настройками из config."""
@@ -120,22 +128,44 @@ async def test_get_logout_response_clears_access_and_refresh(transport):
 
 
 @pytest.mark.asyncio
-async def test_refresh_sets_new_access_and_refresh_cookies(transport):
-    """При refresh вызывается get_login_response — выставляются новые access и refresh (как при авторизации)."""
-    new_access = "new.access.after.refresh"
+async def test_refresh_rotates_refresh_token_and_sets_both_cookies(app, mock_audit_log):
+    """Refresh route обновляет токены и выставляет обе cookie."""
+    user = SimpleNamespace(
+        id=1,
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+    )
+    current_token = SimpleNamespace(user_id=user.id, user=user)
     new_refresh = "new.refresh.after.refresh"
-    response = await transport.get_login_response(new_access, new_refresh)
+    refresh_db = SimpleNamespace(
+        session=SimpleNamespace(begin=lambda: _AsyncContextManager()),
+        get=AsyncMock(return_value=current_token),
+        delete=AsyncMock(),
+        create=AsyncMock(return_value=SimpleNamespace(id=2, token=new_refresh)),
+    )
+    route = _get_route(app, "token:refresh_token")
+
+    response = await route.endpoint(
+        request=SimpleNamespace(
+            cookies={settings.refresh_token_name: "current.refresh.token"}
+        ),
+        refresh_token_db=refresh_db,
+    )
 
     assert response.status_code == 204
     cookies = _parse_set_cookie_headers(response)
-    names = [n for n, _, _ in cookies]
-    assert "access_token" in names
-    assert "refresh_token" in names
-
-    access_header = _cookie_by_name(cookies, "access_token")
-    refresh_header = _cookie_by_name(cookies, "refresh_token")
-    assert new_access in (access_header or "")
-    assert new_refresh in (refresh_header or "")
+    cookie_values = {name: value for name, value, _ in cookies}
+    assert cookie_values["access_token"]
+    assert cookie_values["refresh_token"] == new_refresh
+    refresh_db.get.assert_awaited_once_with(
+        "current.refresh.token",
+        with_user=True,
+        with_for_update=True,
+    )
+    refresh_db.delete.assert_awaited_once_with(current_token)
+    refresh_db.create.assert_awaited_once_with(user.id)
+    mock_audit_log.assert_awaited_once()
 
 
 @pytest.mark.asyncio
