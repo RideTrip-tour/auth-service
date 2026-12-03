@@ -54,6 +54,7 @@ async def test_compare_and_update_not_found(user_db, user):
     )
 
     assert result is None
+    user_db.session.execute.assert_awaited_once()
     user_db.session.refresh.assert_not_awaited()
     user_db.session.commit.assert_not_awaited()
     user_db.session.rollback.assert_not_awaited()

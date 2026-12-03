@@ -203,7 +203,7 @@ async def test_verify_success(client, mock_user_db, mocker):
     assert mock_user_db.create_call_data.get("is_verified") is True
     assert "aud" not in mock_user_db.create_call_data
     assert "type" not in mock_user_db.create_call_data
-    assert mock_login_user.assert_called_once
+    mock_login_user.assert_awaited_once()
 
 
 @pytest.mark.asyncio
