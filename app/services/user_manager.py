@@ -416,7 +416,12 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
                     audit_service.AuditEventType.VERIFY_SUCCES,
                     details={"verify_fail": getattr(created_user, "email", None)},
                 )
-                await self.user_db.delete(created_user)
+                try:
+                    await self.user_db.delete(created_user)
+                    await self.user_db.commit()
+                except Exception:
+                    await self.user_db.rollback()
+                    raise
                 raise HTTPException(
                     status_code=400, detail="Fail create profile"
                 ) from exc
@@ -458,9 +463,14 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             raise exceptions.UserAlreadyExists()
 
         data["is_verified"] = True
-
-        created_user = await self.user_db.create(data)
-        return created_user
+        try:
+            created_user = await self.user_db.create(data)
+            await self.user_db.commit()
+            return created_user
+        except Exception:
+            logger.exception("Ошибка при создании пользователя с email=%s", email)
+            await self.user_db.rollback()
+            raise
 
     async def change_email(self, data: dict):
         new_email = data["new_email"]
@@ -472,11 +482,21 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         existing_user = await self.user_db.get_by_email(new_email)
         if existing_user is not None:
             raise exceptions.UserAlreadyExists()
-
-        updated_user = await self.user_db.update(user, {"email": new_email})
-        if token:
-            await self._delete_change_email_request(token)
-        return updated_user
+        try:
+            updated_user = await self.user_db.update(user, {"email": new_email})
+            if token:
+                await self._delete_change_email_request(token)
+            await self.user_db.commit()
+            return updated_user
+        except Exception:
+            logger.exception(
+                "Ошибка при смене email с %s на %s для пользователя user_id=%s",
+                current_email,
+                new_email,
+                user.id,
+            )
+            await self.user_db.rollback()
+            raise
 
     async def on_after_change_email(
         self,
@@ -610,19 +630,28 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
 
         await self.validate_password(new_password, user)
         new_hashed_password = self.password_helper.hash(new_password)
-        updated_user = await self.user_db.compare_and_update_committed(
-            user,
-            {"hashed_password": new_hashed_password},
-            ("hashed_password",),
-        )
-        if updated_user is None:
-            raise UserUpdateFailed()
+
+        try:
+            updated_user = await self.user_db.compare_and_update(
+                user,
+                {"hashed_password": new_hashed_password},
+                ("hashed_password",),
+            )
+
+            if updated_user is None:
+                raise UserUpdateFailed()
+            await self.user_db.commit()
+        except Exception:
+            logger.exception("Error changing password for user_id=%s", user.id)
+            await self.user_db.rollback()
+            raise
 
         await self.on_after_update(
             updated_user,
             {"hashed_password": new_hashed_password},
             request,
         )
+
         return updated_user
 
     async def reset_password(
@@ -676,7 +705,12 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
 
     async def _delete_expired_account(self, user: User) -> None:
         await self.gateway_client.delete_profile_permanently(user)
-        await self.user_db.delete(user)
+        try:
+            await self.user_db.delete(user)
+            await self.user_db.commit()
+        except Exception:
+            await self.user_db.rollback()
+            raise
         raise exceptions.InvalidResetPasswordToken()
 
     async def _restore_account(
