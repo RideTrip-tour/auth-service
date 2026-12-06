@@ -109,7 +109,9 @@ async def test_user_manager_change_password_returns_none_on_stale_hash(
     user_db = SimpleNamespace(
         session=session,
         user_table=User,
-        compare_and_update_committed=AsyncMock(return_value=None),
+        compare_and_update=AsyncMock(return_value=None),
+        commit=AsyncMock(),
+        rollback=AsyncMock(),
     )
     manager = UserManager(user_db, fake_cache_manager)
 
@@ -142,11 +144,14 @@ async def test_user_manager_change_password_returns_none_on_stale_hash(
             "newpassword123",
         )
 
-    user_db.compare_and_update_committed.assert_awaited_once_with(
+    user_db.compare_and_update.assert_awaited_once_with(
         user,
         {"hashed_password": "new-hash"},
         ("hashed_password",),
     )
+
+    user_db.commit.assert_not_awaited()
+    user_db.rollback.assert_awaited_once()
 
 
 @pytest.mark.asyncio

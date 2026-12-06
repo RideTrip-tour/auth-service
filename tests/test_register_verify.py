@@ -245,6 +245,7 @@ async def test_verify_deletes_user_when_profile_creation_fails(
     assert response.status_code == 400
     assert response.json()["detail"] == "Fail create profile"
     mock_user_db.delete.assert_awaited_once_with(created_user)
+    assert mock_user_db.commit.await_count == 2
 
 
 @pytest.mark.asyncio

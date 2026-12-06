@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Iterable
-from typing import cast
+from typing import Any, cast
 
 from fastapi_users.db import SQLAlchemyUserDatabase
 from sqlalchemy import CursorResult
@@ -12,6 +12,26 @@ logger = logging.getLogger(__name__)
 
 
 class UserDatabase(SQLAlchemyUserDatabase):
+    async def create(self, create_dict: dict[str, Any]) -> User:
+        user = self.user_table(**create_dict)
+        self.session.add(user)
+        await self.session.flush()
+        await self.session.refresh(user)
+        return user
+
+    async def update(self, user: User, update_dict: dict[str, Any]) -> User:
+        for key, value in update_dict.items():
+            setattr(user, key, value)
+
+        self.session.add(user)
+        await self.session.flush()
+        await self.session.refresh(user)
+        return user
+
+    async def delete(self, user: User) -> None:
+        await self.session.delete(user)
+        await self.session.flush()
+
     async def compare_and_update(
         self,
         user: User,
