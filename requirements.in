@@ -13,10 +13,11 @@ httpx-oauth==0.16.1
 internal-client @ git+https://github.com/RideTrip-tour/internal_client.git@02beab80fa79eb6533f2be4f822e455b9f996cfe
 internal-middleware @ git+https://github.com/RideTrip-tour/middlewares.git@25423ac7697f70b3f3d08872f79b2a723f407b36
 psycopg2-binary==2.9.11
-pydantic==2.12.4
+pydantic==2.14.4
 pydantic-settings==2.14.2
 PyJWT==2.15.1
 pyrate-limiter==4.5.0
 redis==8.1.0
 SQLAlchemy==2.0.44
+task_publisher @ git+https://github.com/RideTrip-tour/task_publisher.git@f98f95514656cd185212e0260e224adb02edfc4b
 uvicorn==0.38.0
