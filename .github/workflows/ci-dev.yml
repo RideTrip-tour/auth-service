@@ -62,7 +62,7 @@ jobs:
 
   deploy:
     needs: [build, migrate]
-    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-deploy.yml@59dbc50ed8ec94f4e8512eb6a6f58bb82cbf3cbe
+    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-deploy.yml@046a2101832a4c19137c6465f882fa00a54c6752
     with:
       image-ref: ${{ needs.build.outputs.image_ref }}
       swarm-service: ${{ vars.AUTH_SWARM_SERVICE || 'apps_auth-service' }}
@@ -71,7 +71,7 @@ jobs:
 
   worker:
     needs: [build, migrate]
-    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-worker.yml@662a127cf223822f20a1b60345c8c000300c60bf
+    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-worker.yml@046a2101832a4c19137c6465f882fa00a54c6752
     with:
       image-ref: ${{ needs.build.outputs.image_ref }}
       worker-service: workers_auth-worker
