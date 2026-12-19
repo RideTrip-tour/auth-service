@@ -66,12 +66,20 @@ jobs:
     with:
       image-ref: ${{ needs.build.outputs.image_ref }}
       swarm-service: ${{ vars.AUTH_SWARM_SERVICE || 'apps_auth-service' }}
-      swarm-worker-service: workers_auth-worker
+      environment: DEV
+    secrets: inherit
+
+  worker:
+    needs: [build, migrate]
+    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-worker.yml@662a127cf223822f20a1b60345c8c000300c60bf
+    with:
+      image-ref: ${{ needs.build.outputs.image_ref }}
+      worker-service: workers_auth-worker
       environment: DEV
     secrets: inherit
 
   healthcheck:
-    needs: deploy
+    needs: [deploy, worker]
     uses: RideTrip-tour/ci-templates/.github/workflows/swarm-healthcheck.yml@1ea20e0f3eef0c509201b91ee307a5be4d0ea489
     with:
       service-name: ${{ vars.SERVICE_AUTH_NAME || 'auth-service' }}
@@ -81,7 +89,7 @@ jobs:
     secrets: inherit
 
   notify:
-    needs: [ruff, tests, mypy, build, alembic_check, migrate, deploy, healthcheck]
+    needs: [ruff, tests, mypy, build, alembic_check, migrate, deploy, worker, healthcheck]
     if: ${{ always() && (github.event_name == 'push' || contains(needs.*.result, 'failure')) }}
     uses: RideTrip-tour/ci-templates/.github/workflows/telegram-notify.yml@1ea20e0f3eef0c509201b91ee307a5be4d0ea489
     with:
