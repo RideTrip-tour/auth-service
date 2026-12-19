@@ -59,6 +59,14 @@ start_api() {
     --workers 1
 }
 
+# ---------- Запуск Celery worker ----------
+start_worker() {
+  log "Starting auth Celery worker..."
+  exec celery -A app.celery.app:celery_app worker \
+    --queues=auth \
+    --loglevel="${CELERY_LOG_LEVEL:-INFO}"
+}
+
 # ---------- Swarm secrets (если используются) ----------
 if [ -n "${DB_AUTH_SERVICE_HOST_FILE:-}" ]; then
   DB_HOST=$(cat "$DB_AUTH_SERVICE_HOST_FILE")
@@ -80,15 +88,24 @@ if [ -n "${REDIS_PORT_FILE:-}" ]; then
   REDIS_PORT=$(cat "$REDIS_PORT_FILE")
 fi
 
-
-# ---------- Ожидание сервисов ----------
-wait_for_postgres
-
-if [ "$MODE" = "migrate" ]; then
-  run_migrations
-  exit 0
-fi
-
-wait_for_redis
-
-start_api
+# ---------- Режим запуска ----------
+case "$MODE" in
+  api)
+    wait_for_postgres
+    wait_for_redis
+    start_api
+    ;;
+  migrate)
+    wait_for_postgres
+    run_migrations
+    ;;
+  worker)
+    wait_for_postgres
+    wait_for_redis
+    start_worker
+    ;;
+  *)
+    log "Unsupported APP_MODE: $MODE"
+    exit 2
+    ;;
+esac
