@@ -62,10 +62,11 @@ jobs:
 
   deploy:
     needs: [build, migrate]
-    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-deploy.yml@1ea20e0f3eef0c509201b91ee307a5be4d0ea489
+    uses: RideTrip-tour/ci-templates/.github/workflows/swarm-deploy.yml@b22c7c9ffd378f5858f199b3033deb931abff1f2
     with:
       image-ref: ${{ needs.build.outputs.image_ref }}
       swarm-service: ${{ vars.AUTH_SWARM_SERVICE || 'apps_auth-service' }}
+      swarm-worker-service: apps_auth-worker
       environment: DEV
     secrets: inherit
 
